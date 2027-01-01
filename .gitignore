@@ -1,0 +1,14 @@
+target/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.vscode/
+
+# Local env (copy .env.example; never commit real secrets)
+.env
+.env.local
+
+# Logs
+*.log

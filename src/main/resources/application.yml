@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: ledgercore
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/ledgercore}
+    username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER:ledgercore}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:ledgercore}}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:${PORT:8080}}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
