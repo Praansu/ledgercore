@@ -8,7 +8,7 @@ create table ledger_accounts (
     code       varchar(64) not null unique,
     name       varchar(255) not null,
     type       varchar(32) not null check (type in ('ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE')),
-    currency   char(3) not null default 'NPR',
+    currency   varchar(3) not null default 'NPR',
     active     boolean not null default true,
     created_at timestamptz not null default now()
 );

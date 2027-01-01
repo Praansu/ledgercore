@@ -31,6 +31,7 @@ public class JournalEntity {
     @Column(nullable = false, unique = true)
     private String idempotencyKey;
 
+    @Column(length = 512)
     private String description;
 
     @Column(nullable = false)
