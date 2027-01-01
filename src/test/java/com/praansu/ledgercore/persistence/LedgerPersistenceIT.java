@@ -6,28 +6,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.praansu.ledgercore.domain.AccountType;
 import java.math.BigDecimal;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Runs against a real Postgres via Testcontainers (`mvn verify`, or CI
- * where Docker is available). Surefire skips *IT classes, so
- * `mvn test` stays fast and Docker-free locally.
+ * Runs against a real Postgres: the CI service container, or locally
+ * the docker-compose db (`docker compose up -d db`, port 5432 published).
+ * Surefire skips *IT classes, so `mvn test` stays fast and
+ * database-free. Keys and codes carry random suffixes so the tests
+ * can rerun against the same persistent database.
  */
-@SpringBootTest
-@Testcontainers
+@SpringBootTest(properties = {
+        "spring.datasource.url=${TEST_DB_URL:jdbc:postgresql://localhost:5432/ledgercore}",
+        "spring.datasource.username=${TEST_DB_USERNAME:ledgercore}",
+        "spring.datasource.password=${TEST_DB_PASSWORD:ledgercore}"
+})
 class LedgerPersistenceIT {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Autowired
     private LedgerAccountRepository accounts;
@@ -38,12 +36,13 @@ class LedgerPersistenceIT {
     @Test
     @Transactional
     void journalAndPostingsRoundTripBalanced() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
         LedgerAccountEntity wallet = accounts.save(
-                new LedgerAccountEntity("WALLET-1", "Wallet 1", AccountType.LIABILITY));
+                new LedgerAccountEntity("WALLET-" + suffix, "Wallet " + suffix, AccountType.LIABILITY));
         LedgerAccountEntity clearing = accounts.save(
-                new LedgerAccountEntity("CLEARING-1", "Gateway Clearing", AccountType.ASSET));
+                new LedgerAccountEntity("CLEAR-" + suffix, "Gateway Clearing", AccountType.ASSET));
 
-        JournalEntity journal = new JournalEntity("idem-roundtrip-1", "TXN-1", "test top-up");
+        JournalEntity journal = new JournalEntity("idem-roundtrip-" + suffix, "TXN-1", "test top-up");
         journal.addPosting(new PostingEntity(clearing, new BigDecimal("250.00"), BigDecimal.ZERO.setScale(2)));
         journal.addPosting(new PostingEntity(wallet, BigDecimal.ZERO.setScale(2), new BigDecimal("250.00")));
         JournalEntity saved = journals.saveAndFlush(journal);
@@ -56,14 +55,15 @@ class LedgerPersistenceIT {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         assertEquals(0, debits.compareTo(new BigDecimal("250.00")));
         assertEquals(0, debits.compareTo(credits));
-        assertTrue(accounts.findByCode("WALLET-1").isPresent());
-        assertTrue(journals.findByIdempotencyKey("idem-roundtrip-1").isPresent());
+        assertTrue(accounts.findByCode("WALLET-" + suffix).isPresent());
+        assertTrue(journals.findByIdempotencyKey("idem-roundtrip-" + suffix).isPresent());
     }
 
     @Test
     void duplicateIdempotencyKeyIsRejectedByTheDatabase() {
-        journals.saveAndFlush(new JournalEntity("idem-dup-1", null, "first"));
+        String key = "idem-dup-" + UUID.randomUUID();
+        journals.saveAndFlush(new JournalEntity(key, null, "first"));
         assertThrows(DataIntegrityViolationException.class,
-                () -> journals.saveAndFlush(new JournalEntity("idem-dup-1", null, "retry")));
+                () -> journals.saveAndFlush(new JournalEntity(key, null, "retry")));
     }
 }

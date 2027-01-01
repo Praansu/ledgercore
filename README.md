@@ -38,8 +38,9 @@ curl http://localhost:8080/actuator/health
 Without Docker, you need a Postgres reachable at `SPRING_DATASOURCE_URL` (see `.env.example`), then:
 
 ```bash
-./mvnw test        # unit tests, no Docker needed
-./mvnw verify      # also runs Testcontainers integration tests (needs Docker)
+./mvnw test        # unit tests, no database needed
+docker compose up -d db   # Postgres for the integration tests
+./mvnw verify      # also runs persistence tests against that Postgres
 ./mvnw spring-boot:run
 ```
 
@@ -55,7 +56,7 @@ src/main/resources/
   db/migration/  Flyway schema versions (V1: accounts, journals, postings)
 src/test/java/com/praansu/ledgercore/
   domain/        LedgerTest: the invariants, as executable rules
-  persistence/   LedgerPersistenceIT: real Postgres via Testcontainers
+  persistence/   LedgerPersistenceIT: real Postgres (CI service / compose db)
 ```
 
 ## Roadmap
